@@ -1,0 +1,32 @@
+name: Build standalone iOS UI demo
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build unsigned app
+        run: |
+          xcodebuild -project StandoffMenu.xcodeproj -scheme StandoffMenu -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/StandoffMenu.xcarchive CODE_SIGNING_ALLOWED=NO archive
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/Payload
+          cp -R build/StandoffMenu.xcarchive/Products/Applications/StandoffMenu.app build/Payload/
+          cd build
+          zip -r StandoffMenu-unsigned.ipa Payload
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StandoffMenu-unsigned-IPA
+          path: build/StandoffMenu-unsigned.ipa
+          retention-days: 7
