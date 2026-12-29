@@ -22,6 +22,7 @@ private enum MenuTab: String, CaseIterable, Identifiable {
 struct ContentView: View {
     @AppStorage("previewCrosshair") private var previewCrosshair = true
     @AppStorage("crosshairSize") private var crosshairSize = 5.0
+    @AppStorage("crosshairStyle") private var crosshairStyle = "Classic"
     @AppStorage("showDemoHUD") private var showDemoHUD = true
     @AppStorage("showFPS") private var showFPS = true
     @AppStorage("showTimer") private var showTimer = true
@@ -39,6 +40,16 @@ struct ContentView: View {
         ("Violet", .purple), ("Blue", .blue), ("Cyan", .cyan),
         ("Orange", .orange), ("Green", .green)
     ]
+
+    private let crosshairStyles = ["Classic", "Dot", "Circle"]
+
+    private var crosshairSymbol: String {
+        switch crosshairStyle {
+        case "Dot": return "circle.fill"
+        case "Circle": return "circle"
+        default: return "plus"
+        }
+    }
 
     private var accent: Color {
         accents.first(where: { $0.0 == accentName })?.1 ?? .purple
@@ -186,6 +197,28 @@ struct ContentView: View {
                         .foregroundStyle(accent)
                 }
                 Slider(value: $crosshairSize, in: 2...10, step: 0.5)
+                Divider().overlay(Color.white.opacity(0.06))
+                VStack(alignment: .leading, spacing: 9) {
+                    settingLabel("Стиль маркера", detail: "Вариант отображения в предпросмотре")
+                    HStack(spacing: 8) {
+                        ForEach(crosshairStyles, id: \\.self) { style in
+                            Button { crosshairStyle = style } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: style == "Dot" ? "circle.fill" : (style == "Circle" ? "circle" : "plus"))
+                                        .font(.system(size: 10, weight: .bold))
+                                    Text(style)
+                                        .font(.system(size: 10, weight: .bold))
+                                }
+                                .foregroundStyle(crosshairStyle == style ? .white : .white.opacity(0.55))
+                                .padding(.horizontal, 11)
+                                .padding(.vertical, 8)
+                                .background(crosshairStyle == style ? accent.opacity(0.25) : Color.white.opacity(0.045), in: Capsule())
+                                .overlay(Capsule().stroke(crosshairStyle == style ? accent.opacity(0.55) : .clear, lineWidth: 1))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
             }
             previewCard
         case .visuals:
@@ -292,8 +325,8 @@ struct ContentView: View {
                         }
                         Spacer()
                         if previewCrosshair {
-                            Image(systemName: "plus")
-                                .font(.system(size: 13 + crosshairSize * 1.8, weight: .light))
+                            Image(systemName: crosshairSymbol)
+                                .font(.system(size: crosshairStyle == "Dot" ? 7 + crosshairSize : 13 + crosshairSize * 1.8, weight: .light))
                                 .foregroundStyle(accent)
                                 .shadow(color: accent.opacity(0.7), radius: 7)
                         }
@@ -406,6 +439,7 @@ struct ContentView: View {
     private func resetSettings() {
         previewCrosshair = true
         crosshairSize = 5
+        crosshairStyle = "Classic"
         showDemoHUD = true
         showFPS = true
         showTimer = true
