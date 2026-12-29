@@ -259,7 +259,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 9) {
                     settingLabel("Стиль маркера", detail: "Вариант отображения в предпросмотре")
                     HStack(spacing: 8) {
-                        ForEach(crosshairStyles, id: \\.self) { style in
+                        ForEach(crosshairStyles, id: \.self) { style in
                             Button { crosshairStyle = style } label: {
                                 HStack(spacing: 6) {
                                     Image(systemName: style == "Dot" ? "circle.fill" : (style == "Circle" ? "circle" : "plus"))
@@ -277,11 +277,11 @@ struct ContentView: View {
                         }
                     }
                 }
-            }
                 Divider().overlay(Color.white.opacity(0.06))
                 settingToggle("Центральная точка", detail: "Добавить точку в центре маркера", value: $crosshairCenterDot)
                 Divider().overlay(Color.white.opacity(0.06))
                 settingToggle("Свечение маркера", detail: "Подсветка в предпросмотре", value: $crosshairOutline)
+            }
             previewCard
         case .visuals:
             sectionCard("HUD ELEMENTS", subtitle: "Управление элементами локального макета") {
