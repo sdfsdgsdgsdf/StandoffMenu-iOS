@@ -69,6 +69,10 @@ private struct HUDSnapshot {
     let weaponName: String
     let ammo: Int
     let reserveAmmo: Int
+    let bombTime: String
+    let fps: Int
+    let ping: Int
+    let networkStatus: String
 }
 
 // A data-source boundary keeps the renderer independent from where values come from.
@@ -91,7 +95,11 @@ private final class DemoHUDDataSource: HUDDataSource {
             roundTime: String(format: "%02d:%02d", minutes, seconds),
             weaponName: "AKR",
             ammo: 30,
-            reserveAmmo: 90
+            reserveAmmo: 90,
+            bombTime: "00:32",
+            fps: 60,
+            ping: 28,
+            networkStatus: "ONLINE"
         )
     }
 }
@@ -103,7 +111,8 @@ private final class PiPTestModel: NSObject, ObservableObject,
     @Published private(set) var isReady = false
     @Published private(set) var snapshot = HUDSnapshot(
         health: 100, armor: 100, roundTime: "01:24",
-        weaponName: "AKR", ammo: 30, reserveAmmo: 90
+        weaponName: "AKR", ammo: 30, reserveAmmo: 90,
+        bombTime: "00:32", fps: 60, ping: 28, networkStatus: "ONLINE"
     )
 
     private let dataSource: HUDDataSource = DemoHUDDataSource()
@@ -203,8 +212,10 @@ private final class PiPTestModel: NSObject, ObservableObject,
 
             let title = "STANDOFF MENU"
             let subtitle = "PICTURE IN PICTURE HUD"
-            let stats = "HP \(current.health)     ARMOR \(current.armor)     \(current.roundTime)"
-            let weapon = "\(current.weaponName)                         \(current.ammo) / \(current.reserveAmmo)"
+            let stats = "HP  \(current.health)       ARMOR  \(current.armor)       ROUND  \(current.roundTime)"
+            let weapon = "\(current.weaponName)       AMMO  \(current.ammo) / \(current.reserveAmmo)"
+            let match = "BOMB  \(current.bombTime)       FPS  \(current.fps)       PING  \(current.ping) ms"
+            let network = "NETWORK  \(current.networkStatus)"
             let demo = "DEMO DATA • NOT CONNECTED TO GAME"
             let titleStyle: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 28), .foregroundColor: UIColor.white]
             let smallStyle: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 17, weight: .medium), .foregroundColor: UIColor.systemPurple]
@@ -212,9 +223,11 @@ private final class PiPTestModel: NSObject, ObservableObject,
             let demoStyle: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: UIColor.systemOrange]
             (title as NSString).draw(at: CGPoint(x: 36, y: 42), withAttributes: titleStyle)
             (subtitle as NSString).draw(at: CGPoint(x: 38, y: 88), withAttributes: smallStyle)
-            (stats as NSString).draw(at: CGPoint(x: 38, y: 220), withAttributes: statsStyle)
-            (weapon as NSString).draw(at: CGPoint(x: 38, y: 275), withAttributes: statsStyle)
-            (demo as NSString).draw(at: CGPoint(x: 38, y: 320), withAttributes: demoStyle)
+            (stats as NSString).draw(at: CGPoint(x: 38, y: 174), withAttributes: statsStyle)
+            (weapon as NSString).draw(at: CGPoint(x: 38, y: 220), withAttributes: statsStyle)
+            (match as NSString).draw(at: CGPoint(x: 38, y: 266), withAttributes: statsStyle)
+            (network as NSString).draw(at: CGPoint(x: 38, y: 302), withAttributes: smallStyle)
+            (demo as NSString).draw(at: CGPoint(x: 38, y: 330), withAttributes: demoStyle)
         }
         guard let cgImage = image.cgImage else { return }
         var pixelBuffer: CVPixelBuffer?
