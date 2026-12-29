@@ -35,6 +35,7 @@ struct ContentView: View {
     @AppStorage("compactPreview") private var compactPreview = false
     @AppStorage("selectedProfile") private var selectedProfile = "Default"
     @AppStorage("accentName") private var accentName = "Violet"
+    @AppStorage("interfaceGlow") private var interfaceGlow = true
 
     @State private var selectedTab: MenuTab = .aim
     @State private var showResetAlert = false
@@ -309,26 +310,34 @@ struct ContentView: View {
             }
             previewCard
         case .misc:
-            sectionCard("APPEARANCE", subtitle: "Персонализация самого Standoff Menu") {
-                VStack(alignment: .leading, spacing: 11) {
-                    settingLabel("Акцентный цвет", detail: "Цвет активных элементов")
-                    HStack(spacing: 13) {
-                        ForEach(accents.indices, id: \.self) { index in
-                            let item = accents[index]
-                            Button { accentName = item.0 } label: {
-                                Circle().fill(item.1).frame(width: 27, height: 27)
-                                    .overlay(Circle().stroke(.white, lineWidth: accentName == item.0 ? 2 : 0)
-                                        .padding(-4))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(item.0)
-                        }
+            sectionCard("THEME & COLORS", subtitle: "Персонализация внешнего вида меню") {
+                settingLabel("Акцентный цвет", detail: "Цвет активных элементов и маркеров")
+                HStack(spacing: 0) {
+                    ForEach(accents.indices, id: \.self) { index in
+                        let item = accents[index]
+                        Button { withAnimation(.spring(response: 0.28, dampingFraction: 0.7)) { accentName = item.0 } } label: {
+                            VStack(spacing: 7) {
+                                Circle().fill(item.1).frame(width: 29, height: 29)
+                                    .overlay(Circle().stroke(.white, lineWidth: accentName == item.0 ? 2 : 0).padding(-4))
+                                    .shadow(color: item.1.opacity(accentName == item.0 ? 0.55 : 0), radius: 8)
+                                Text(item.0).font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(accentName == item.0 ? .white : .white.opacity(0.4))
+                            }.frame(maxWidth: .infinity)
+                        }.buttonStyle(.plain)
                     }
-                }
+                }.padding(.vertical, 5)
                 Divider().overlay(Color.white.opacity(0.06))
-                settingToggle("Компактный предпросмотр", detail: "Уменьшить демонстрационную область", value: $compactPreview)
+                settingToggle("Неоновое свечение", detail: "Подсветка акцентных элементов", value: $interfaceGlow)
             }
-            sectionCard("APP SETTINGS", subtitle: "Данные хранятся локально") {
+            sectionCard("LAYOUT", subtitle: "Плотность и размеры предпросмотра") {
+                settingToggle("Компактный предпросмотр", detail: "Уменьшить демонстрационную область", value: $compactPreview)
+                HStack {
+                    settingLabel("Текущая тема", detail: "Активная цветовая схема")
+                    Spacer()
+                    Text(accentName.uppercased()).font(.system(size: 9, weight: .black, design: .monospaced)).foregroundStyle(accent)
+                }
+            }
+            sectionCard("APP SETTINGS", subtitle: "Локальные параметры приложения") {
                 Button(role: .destructive) { showResetAlert = true } label: {
                     Label("Сбросить настройки", systemImage: "arrow.counterclockwise")
                         .font(.system(size: 12, weight: .bold))
@@ -336,30 +345,38 @@ struct ContentView: View {
                 }
             }
         case .config:
-            sectionCard("PROFILES", subtitle: "Выбери локальный пресет оформления") {
+            sectionCard("CONFIGURATION PROFILES", subtitle: "Пресеты оформления интерфейса") {
                 ForEach(profiles, id: \.self) { item in
-                    Button { applyProfile(item) } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: selectedProfile == item ? "largecircle.fill.circle" : "circle")
-                                .foregroundStyle(selectedProfile == item ? accent : .white.opacity(0.35))
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(item).font(.system(size: 12, weight: .bold))
-                                    .foregroundStyle(.white)
-                                Text(profileDescription(item))
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(.white.opacity(0.42))
+                    Button { withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) { applyProfile(item) } } label: {
+                        HStack(spacing: 11) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 10).fill(selectedProfile == item ? accent.opacity(0.2) : Color.white.opacity(0.045)).frame(width: 37, height: 37)
+                                Image(systemName: profileSymbol(item)).font(.system(size: 14, weight: .bold))
+                                    .foregroundStyle(selectedProfile == item ? accent : .white.opacity(0.5))
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item).font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                                Text(profileDescription(item)).font(.system(size: 9)).foregroundStyle(.white.opacity(0.42))
                             }
                             Spacer()
                             if selectedProfile == item {
-                                Text("ACTIVE").font(.system(size: 8, weight: .black, design: .monospaced))
-                                    .foregroundStyle(accent)
+                                Image(systemName: "checkmark.circle.fill").foregroundStyle(accent).font(.system(size: 16))
+                            } else {
+                                Image(systemName: "chevron.right").foregroundStyle(.white.opacity(0.2)).font(.system(size: 10, weight: .bold))
                             }
                         }
-                        .padding(.vertical, 5)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
+                        .padding(10)
+                        .background(selectedProfile == item ? accent.opacity(0.09) : Color.white.opacity(0.025), in: RoundedRectangle(cornerRadius: 11))
+                        .overlay(RoundedRectangle(cornerRadius: 11).stroke(selectedProfile == item ? accent.opacity(0.25) : Color.white.opacity(0.04), lineWidth: 1))
+                    }.buttonStyle(.plain)
                 }
+            }
+            sectionCard("ACTIVE CONFIG", subtitle: "Параметры выбранного профиля") {
+                infoRow("Profile", value: selectedProfile.uppercased())
+                Divider().overlay(Color.white.opacity(0.06))
+                infoRow("Accent", value: accentName)
+                Divider().overlay(Color.white.opacity(0.06))
+                infoRow("Preview", value: compactPreview ? "COMPACT" : "STANDARD")
             }
             previewCard
         case .about:
@@ -436,7 +453,7 @@ struct ContentView: View {
         .padding(14)
         .background(panel, in: RoundedRectangle(cornerRadius: 15))
         .overlay(RoundedRectangle(cornerRadius: 15).stroke(accent.opacity(0.12), lineWidth: 1))
-        .shadow(color: accent.opacity(0.055), radius: 18, y: 7)
+        .shadow(color: accent.opacity(interfaceGlow ? 0.11 : 0), radius: interfaceGlow ? 20 : 0, y: 7)
     }
 
     private var footer: some View {
@@ -492,6 +509,14 @@ struct ContentView: View {
         .font(.system(size: 11))
     }
 
+    private func profileSymbol(_ profile: String) -> String {
+        switch profile {
+        case "Minimal": return "minus.circle"
+        case "High Contrast": return "bolt.circle.fill"
+        default: return "circle.lefthalf.filled"
+        }
+    }
+
     private func profileDescription(_ profile: String) -> String {
         switch profile {
         case "Minimal": return "Минимум декоративных элементов"
@@ -515,6 +540,7 @@ struct ContentView: View {
             showTimer = true
         default:
             accentName = "Violet"
+        interfaceGlow = true
             compactPreview = false
             showFPS = true
             showTimer = true
