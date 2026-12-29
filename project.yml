@@ -9,6 +9,9 @@ targets:
     platform: iOS
     sources:
       - path: StandoffMenu
+    dependencies:
+      - target: StandoffMenuBroadcast
+        embed: true
     info:
       path: StandoffMenu/Info.plist
     entitlements:
