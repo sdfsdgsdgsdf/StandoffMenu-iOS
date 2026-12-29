@@ -2,13 +2,16 @@ import Foundation
 import Combine
 import UIKit
 import Vision
+import SwiftUI
+import ReplayKit
 
-/// Reads the latest frame published by the ReplayKit broadcast extension and
-/// extracts visible text. It does not access the game's memory or private APIs.
+/// Reads ReplayKit frames from the shared App Group and recognizes visible text.
+/// It never reads game memory or uses private game APIs.
 final class ScreenFrameStore: ObservableObject {
     static let appGroup = "group.com.sdfsdgsdgsdf.standoffmenu"
     @Published private(set) var status = "Ожидание трансляции экрана"
     @Published private(set) var recognizedText: [String] = []
+    @Published private(set) var ammoCandidate: String?
     @Published private(set) var lastFrameDate: Date?
 
     private var timer: Timer?
@@ -49,9 +52,13 @@ final class ScreenFrameStore: ObservableObject {
             }
             let lines = (request.results as? [VNRecognizedTextObservation] ?? [])
                 .compactMap { $0.topCandidates(1).first?.string }
+            let ammo = Self.findAmmoCandidate(in: lines)
             DispatchQueue.main.async {
                 self?.recognizedText = lines
-                self?.status = lines.isEmpty ? "Кадр получен, текст не найден" : "Кадр получен • распознано строк: \(lines.count)"
+                self?.ammoCandidate = ammo
+                self?.status = lines.isEmpty
+                    ? "Кадр получен, текст не найден"
+                    : "Кадр получен • строк: \(lines.count)" + (ammo == nil ? " • магазин не распознан" : " • найден кандидат патронов")
             }
         }
         request.recognitionLevel = .accurate
@@ -63,11 +70,23 @@ final class ScreenFrameStore: ObservableObject {
         }
     }
 
+    /// Conservative diagnostic parser: accepts only an explicit current/reserve
+    /// pattern such as 30/90. It does not guess HP, armor, FPS or ping.
+    private static func findAmmoCandidate(in lines: [String]) -> String? {
+        let pattern = #"(?<!\\d)(\\d{1,2})\\s*[/|]\\s*(\\d{1,3})(?!\\d)"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        for line in lines {
+            let range = NSRange(line.startIndex..., in: line)
+            if let match = regex.firstMatch(in: line, range: range),
+               let matchedRange = Range(match.range, in: line) {
+                return String(line[matchedRange]).replacingOccurrences(of: "|", with: "/")
+            }
+        }
+        return nil
+    }
+
     deinit { stop() }
 }
-
-import SwiftUI
-import ReplayKit
 
 struct ScreenCaptureControls: View {
     @StateObject private var store = ScreenFrameStore()
@@ -88,6 +107,11 @@ struct ScreenCaptureControls: View {
             Text(store.status)
                 .font(.system(size: 10, weight: .medium, design: .monospaced))
                 .foregroundStyle(.cyan)
+            if let ammo = store.ammoCandidate {
+                Text("КАНДИДАТ AMMO: \(ammo)")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.green)
+            }
             if !store.recognizedText.isEmpty {
                 Text("РАСПОЗНАННЫЙ ТЕКСТ")
                     .font(.system(size: 9, weight: .black, design: .monospaced))
