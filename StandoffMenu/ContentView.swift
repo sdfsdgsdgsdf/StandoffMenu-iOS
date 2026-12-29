@@ -202,7 +202,8 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 11) {
                     settingLabel("Акцентный цвет", detail: "Цвет активных элементов")
                     HStack(spacing: 13) {
-                        ForEach(accents, id: \.0) { item in
+                        ForEach(accents.indices, id: \.self) { index in
+                            let item = accents[index]
                             Button { accentName = item.0 } label: {
                                 Circle().fill(item.1).frame(width: 27, height: 27)
                                     .overlay(Circle().stroke(.white, lineWidth: accentName == item.0 ? 2 : 0)
