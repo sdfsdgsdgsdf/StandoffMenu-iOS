@@ -42,6 +42,7 @@ struct ContentView: View {
 
     @State private var selectedTab: MenuTab = .aim
     @State private var showResetAlert = false
+    @State private var showPiPTest = false
 
     private let background = Color(red: 0.035, green: 0.035, blue: 0.052)
     private let panel = Color(red: 0.085, green: 0.082, blue: 0.112)
@@ -108,6 +109,9 @@ struct ContentView: View {
         }
         .tint(accent)
         .preferredColorScheme(.dark)
+        .sheet(isPresented: $showPiPTest) {
+            PiPTestView()
+        }
         .alert("Сбросить настройки?", isPresented: $showResetAlert) {
             Button("Отмена", role: .cancel) { }
             Button("Сбросить", role: .destructive) { resetSettings() }
@@ -344,6 +348,18 @@ struct ContentView: View {
                     Spacer()
                     Text(accentName.uppercased()).font(.system(size: 9, weight: .black, design: .monospaced)).foregroundStyle(accent)
                 }
+            }
+            sectionCard("PICTURE IN PICTURE TEST", subtitle: "Проверка системного плавающего окна iOS") {
+                Button {
+                    showPiPTest = true
+                } label: {
+                    Label("Открыть PiP-тест", systemImage: "pip")
+                        .font(.system(size: 12, weight: .bold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                Text("Показывает демонстрационный HUD в системном PiP. Это не интерактивный оверлей поверх игры.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.5))
             }
             sectionCard("APP SETTINGS", subtitle: "Локальные параметры приложения") {
                 Button(role: .destructive) { showResetAlert = true } label: {
