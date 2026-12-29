@@ -8,7 +8,7 @@ targets:
     type: application
     platform: iOS
     sources:
-      - StandoffMenu
+      - path: StandoffMenu
     info:
       properties:
         UIBackgroundModes:
