@@ -30,6 +30,9 @@ struct ContentView: View {
     @AppStorage("showTimer") private var showTimer = true
     @AppStorage("showHealth") private var showHealth = true
     @AppStorage("showArmor") private var showArmor = true
+    @AppStorage("showWeapon") private var showWeapon = true
+    @AppStorage("showAmmo") private var showAmmo = true
+    @AppStorage("showRound") private var showRound = true
     @AppStorage("showHudLabels") private var showHudLabels = true
     @AppStorage("hudOpacity") private var hudOpacity = 0.85
     @AppStorage("compactPreview") private var compactPreview = false
@@ -221,7 +224,7 @@ struct ContentView: View {
                     .foregroundStyle(.white.opacity(0.43))
             }
             Spacer()
-            Text("UI DEMO 1.1")
+            Text("UI DEMO 1.3")
                 .font(.system(size: 9, weight: .bold, design: .monospaced))
                 .foregroundStyle(accent)
                 .padding(.horizontal, 9)
@@ -294,6 +297,12 @@ struct ContentView: View {
                 settingToggle("Health indicator", detail: "Показатель здоровья в макете", value: $showHealth)
                 Divider().overlay(Color.white.opacity(0.06))
                 settingToggle("Armor indicator", detail: "Показатель брони в макете", value: $showArmor)
+                Divider().overlay(Color.white.opacity(0.06))
+                settingToggle("Weapon display", detail: "Название тестового оружия", value: $showWeapon)
+                Divider().overlay(Color.white.opacity(0.06))
+                settingToggle("Ammo counter", detail: "Тестовые патроны в магазине и запасе", value: $showAmmo)
+                Divider().overlay(Color.white.opacity(0.06))
+                settingToggle("Round indicator", detail: "Номер демонстрационного раунда", value: $showRound)
                 Divider().overlay(Color.white.opacity(0.06))
                 settingToggle("Подписи элементов", detail: "Показывать названия показателей", value: $showHudLabels)
             }
@@ -382,7 +391,7 @@ struct ContentView: View {
             sectionCard("PROJECT INFO", subtitle: "StandoffMenu-iOS") {
                 infoRow("App name", value: "Standoff Menu")
                 Divider().overlay(Color.white.opacity(0.06))
-                infoRow("Version", value: "1.2.0")
+                infoRow("Version", value: "1.3.0")
                 Divider().overlay(Color.white.opacity(0.06))
                 infoRow("Platform", value: "iOS 16+")
                 Divider().overlay(Color.white.opacity(0.06))
@@ -453,6 +462,16 @@ struct ContentView: View {
                             Spacer()
                             if showArmor { Text(showHudLabels ? "ARMOR 100" : "100") }
                         }
+                        HStack(spacing: 8) {
+                            if showWeapon {
+                                Label("AKR", systemImage: "scope")
+                            }
+                            Spacer(minLength: 2)
+                            if showAmmo { Text("30 / 90") }
+                            if showRound { Text("ROUND 08") }
+                        }
+                        .font(.system(size: 8, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.white.opacity(hudOpacity * 0.82))
                     }
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                     .foregroundStyle(.white.opacity(hudOpacity))
@@ -478,7 +497,7 @@ struct ContentView: View {
                 .tracking(0.5)
                 .foregroundStyle(.white.opacity(0.35))
             Spacer()
-            Text("v1.2").font(.system(size: 9, weight: .bold, design: .monospaced))
+            Text("v1.3").font(.system(size: 9, weight: .bold, design: .monospaced))
                 .foregroundStyle(accent.opacity(0.8))
         }
         .padding(.horizontal, 15)
@@ -573,6 +592,9 @@ struct ContentView: View {
         showTimer = true
         showHealth = true
         showArmor = true
+        showWeapon = true
+        showAmmo = true
+        showRound = true
         showHudLabels = true
         hudOpacity = 0.85
         compactPreview = false
