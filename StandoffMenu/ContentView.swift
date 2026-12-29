@@ -349,6 +349,12 @@ struct ContentView: View {
                     Text(accentName.uppercased()).font(.system(size: 9, weight: .black, design: .monospaced)).foregroundStyle(accent)
                 }
             }
+            sectionCard("LIVE SCREEN CAPTURE", subtitle: "ReplayKit • захват и распознавание видимого текста") {
+                ScreenCaptureControls()
+                Text("Это первый этап подключения к матчу: сейчас приложение проверяет получение кадров и распознаёт видимый текст. Автоматическое определение HP/брони и передача реальных значений в PiP ещё не реализованы.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.white.opacity(0.5))
+            }
             sectionCard("PICTURE IN PICTURE TEST", subtitle: "Проверка системного плавающего окна iOS") {
                 Button {
                     showPiPTest = true
@@ -357,7 +363,7 @@ struct ContentView: View {
                         .font(.system(size: 12, weight: .bold))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Text("Показывает демонстрационный HUD в системном PiP. Это не интерактивный оверлей поверх игры.")
+                Text("Текущий PiP пока показывает тестовые значения, не данные матча.")
                     .font(.system(size: 10))
                     .foregroundStyle(.white.opacity(0.5))
             }
