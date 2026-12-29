@@ -1,0 +1,194 @@
+import SwiftUI
+import AVKit
+import AVFoundation
+import CoreImage
+
+struct PiPTestView: View {
+    @StateObject private var model = PiPTestModel()
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Text("PICTURE IN PICTURE TEST")
+                .font(.headline)
+            PiPDisplayContainer(model: model)
+                .frame(height: 190)
+                .clipShape(RoundedRectangle(cornerRadius: 14))
+            Text(model.status)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Button {
+                model.startPiP()
+            } label: {
+                Label("Запустить плавающее окно", systemImage: "pip")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(!model.isReady)
+            Text("Тест показывает макет HUD в системном PiP. Это не интерактивный оверлей и не подключение к Standoff 2.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding()
+        .preferredColorScheme(.dark)
+    }
+}
+
+private struct PiPDisplayContainer: UIViewRepresentable {
+    let model: PiPTestModel
+
+    func makeUIView(context: Context) -> PiPContainerView {
+        let view = PiPContainerView()
+        model.attach(to: view.displayLayer)
+        return view
+    }
+
+    func updateUIView(_ uiView: PiPContainerView, context: Context) {}
+}
+
+private final class PiPContainerView: UIView {
+    override class var layerClass: AnyClass { AVSampleBufferDisplayLayer.self }
+    var displayLayer: AVSampleBufferDisplayLayer { layer as! AVSampleBufferDisplayLayer }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        displayLayer.videoGravity = .resizeAspect
+        backgroundColor = .black
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+}
+
+private final class PiPTestModel: NSObject, ObservableObject,
+    AVPictureInPictureSampleBufferPlaybackDelegate, AVPictureInPictureControllerDelegate {
+
+    @Published private(set) var status = "Подготовка системного PiP…"
+    @Published private(set) var isReady = false
+
+    private var displayLayer: AVSampleBufferDisplayLayer?
+    private var pipController: AVPictureInPictureController?
+    private var timer: Timer?
+    private let ciContext = CIContext()
+    private var paused = false
+
+    func attach(to layer: AVSampleBufferDisplayLayer) {
+        guard displayLayer == nil else { return }
+        displayLayer = layer
+        guard AVPictureInPictureController.isPictureInPictureSupported() else {
+            status = "Это устройство не поддерживает PiP."
+            return
+        }
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
+            try AVAudioSession.sharedInstance().setActive(true)
+        } catch {
+            status = "Не удалось подготовить медиасессию: \(error.localizedDescription)"
+            return
+        }
+        let source = AVPictureInPictureController.ContentSource(
+            sampleBufferDisplayLayer: layer,
+            playbackDelegate: self
+        )
+        let controller = AVPictureInPictureController(contentSource: source)
+        controller.delegate = self
+        controller.canStartPictureInPictureAutomaticallyFromInline = false
+        pipController = controller
+        enqueueFrame()
+        timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
+            self?.enqueueFrame()
+        }
+        isReady = true
+        status = "Готово. Нажми кнопку, затем сверни приложение."
+    }
+
+    func startPiP() {
+        guard let pipController, pipController.isPictureInPicturePossible else {
+            status = "PiP пока недоступен. Подожди пару секунд и попробуй снова."
+            return
+        }
+        pipController.startPictureInPicture()
+    }
+
+    private func enqueueFrame() {
+        guard let layer = displayLayer else { return }
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 640, height: 360))
+        let image = renderer.image { context in
+            UIColor(red: 0.035, green: 0.035, blue: 0.07, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 640, height: 360))
+            let title = "STANDOFF MENU"
+            let subtitle = "PICTURE IN PICTURE TEST"
+            let stats = "HP 100     ARMOR 100     01:24"
+            let weapon = "AKR                         30 / 90"
+            let titleStyle: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 28), .foregroundColor: UIColor.white]
+            let smallStyle: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 17, weight: .medium), .foregroundColor: UIColor.systemPurple]
+            let statsStyle: [NSAttributedString.Key: Any] = [.font: UIFont.monospacedSystemFont(ofSize: 20, weight: .bold), .foregroundColor: UIColor.white]
+            (title as NSString).draw(at: CGPoint(x: 36, y: 42), withAttributes: titleStyle)
+            (subtitle as NSString).draw(at: CGPoint(x: 38, y: 88), withAttributes: smallStyle)
+            (stats as NSString).draw(at: CGPoint(x: 38, y: 220), withAttributes: statsStyle)
+            (weapon as NSString).draw(at: CGPoint(x: 38, y: 275), withAttributes: statsStyle)
+        }
+        guard let cgImage = image.cgImage else { return }
+        var pixelBuffer: CVPixelBuffer?
+        let attributes: [String: Any] = [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+            kCVPixelBufferWidthKey as String: 640,
+            kCVPixelBufferHeightKey as String: 360,
+            kCVPixelBufferCGImageCompatibilityKey as String: true,
+            kCVPixelBufferCGBitmapContextCompatibilityKey as String: true,
+            kCVPixelBufferIOSurfacePropertiesKey as String: [:]
+        ]
+        guard CVPixelBufferCreate(kCFAllocatorDefault, 640, 360, kCVPixelFormatType_32BGRA, attributes as CFDictionary, &pixelBuffer) == kCVReturnSuccess,
+              let pixelBuffer else { return }
+        ciContext.render(CIImage(cgImage: cgImage), to: pixelBuffer)
+        var formatDescription: CMVideoFormatDescription?
+        guard CMVideoFormatDescriptionCreateForImageBuffer(allocator: kCFAllocatorDefault, imageBuffer: pixelBuffer, formatDescriptionOut: &formatDescription) == noErr,
+              let formatDescription else { return }
+        var timing = CMSampleTimingInfo(
+            duration: CMTime(value: 1, timescale: 1),
+            presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()),
+            decodeTimeStamp: .invalid
+        )
+        var sampleBuffer: CMSampleBuffer?
+        guard CMSampleBufferCreateReadyWithImageBuffer(
+            allocator: kCFAllocatorDefault,
+            imageBuffer: pixelBuffer,
+            formatDescription: formatDescription,
+            sampleTiming: &timing,
+            sampleBufferOut: &sampleBuffer
+        ) == noErr, let sampleBuffer else { return }
+        layer.enqueue(sampleBuffer)
+    }
+
+    func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, setPlaying playing: Bool) {
+        paused = !playing
+    }
+
+    func pictureInPictureControllerTimeRangeForPlayback(_ pictureInPictureController: AVPictureInPictureController) -> CMTimeRange {
+        CMTimeRange(start: .zero, duration: .positiveInfinity)
+    }
+
+    func pictureInPictureControllerIsPlaybackPaused(_ pictureInPictureController: AVPictureInPictureController) -> Bool {
+        paused
+    }
+
+    func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, didTransitionToRenderSize newRenderSize: CMVideoDimensions) {}
+
+    func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, skipByInterval skipInterval: CMTime, completionHandler: @escaping () -> Void) {
+        completionHandler()
+    }
+
+    func pictureInPictureControllerShouldProhibitBackgroundAudioPlayback(_ pictureInPictureController: AVPictureInPictureController) -> Bool {
+        true
+    }
+
+    func pictureInPictureControllerDidStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+        DispatchQueue.main.async { self.status = "PiP запущен. Теперь переключись в Standoff 2." }
+    }
+
+    func pictureInPictureController(_ pictureInPictureController: AVPictureInPictureController, failedToStartPictureInPictureWithError error: Error) {
+        DispatchQueue.main.async { self.status = "Не удалось запустить PiP: \(error.localizedDescription)" }
+    }
+}
