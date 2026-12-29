@@ -23,6 +23,8 @@ struct ContentView: View {
     @AppStorage("previewCrosshair") private var previewCrosshair = true
     @AppStorage("crosshairSize") private var crosshairSize = 5.0
     @AppStorage("crosshairStyle") private var crosshairStyle = "Classic"
+    @AppStorage("crosshairCenterDot") private var crosshairCenterDot = false
+    @AppStorage("crosshairOutline") private var crosshairOutline = true
     @AppStorage("showDemoHUD") private var showDemoHUD = true
     @AppStorage("showFPS") private var showFPS = true
     @AppStorage("showTimer") private var showTimer = true
@@ -271,6 +273,11 @@ struct ContentView: View {
                     }
                 }
             }
+                Divider().overlay(Color.white.opacity(0.06))
+                settingToggle("Центральная точка", detail: "Добавить точку в центре маркера", value: $crosshairCenterDot)
+                Divider().overlay(Color.white.opacity(0.06))
+                settingToggle("Свечение маркера", detail: "Подсветка в предпросмотре", value: $crosshairOutline)
+            }
             previewCard
         case .visuals:
             sectionCard("DEMO HUD", subtitle: "Переключатели меняют только макет ниже") {
@@ -376,10 +383,15 @@ struct ContentView: View {
                         }
                         Spacer()
                         if previewCrosshair {
-                            Image(systemName: crosshairSymbol)
-                                .font(.system(size: crosshairStyle == "Dot" ? 7 + crosshairSize : 13 + crosshairSize * 1.8, weight: .light))
-                                .foregroundStyle(accent)
-                                .shadow(color: accent.opacity(0.7), radius: 7)
+                            ZStack {
+                                Image(systemName: crosshairSymbol)
+                                    .font(.system(size: crosshairStyle == "Dot" ? 7 + crosshairSize : 13 + crosshairSize * 1.8, weight: .light))
+                                    .foregroundStyle(accent)
+                                    .shadow(color: accent.opacity(crosshairOutline ? 0.8 : 0), radius: crosshairOutline ? 8 : 0)
+                                if crosshairCenterDot && crosshairStyle != "Dot" {
+                                    Circle().fill(accent).frame(width: 4, height: 4)
+                                }
+                            }
                         }
                         Spacer()
                         HStack {
@@ -493,6 +505,8 @@ struct ContentView: View {
         previewCrosshair = true
         crosshairSize = 5
         crosshairStyle = "Classic"
+        crosshairCenterDot = false
+        crosshairOutline = true
         showDemoHUD = true
         showFPS = true
         showTimer = true
