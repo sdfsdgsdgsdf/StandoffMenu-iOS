@@ -122,13 +122,15 @@ private final class PiPTestModel: NSObject, ObservableObject,
                 }
             }
         }
-        layerReadinessObservation = layer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
-            DispatchQueue.main.async {
-                guard let self, layer.isReadyForDisplay else { return }
-                self.isReady = true
-                self.status = controller.isPictureInPicturePossible
-                    ? "Готово. Нажми кнопку, затем сверни приложение."
-                    : "Видеокадр готов. Пробуем запустить системный PiP."
+        if #available(iOS 17.4, *) {
+            layerReadinessObservation = layer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
+                DispatchQueue.main.async {
+                    guard let self, layer.isReadyForDisplay else { return }
+                    self.isReady = true
+                    self.status = controller.isPictureInPicturePossible
+                        ? "Готово. Нажми кнопку, затем сверни приложение."
+                        : "Видеокадр готов. Пробуем запустить системный PiP."
+                }
             }
         }
         enqueueFrame()
