@@ -28,6 +28,10 @@ struct ContentView: View {
     @AppStorage("showDemoHUD") private var showDemoHUD = true
     @AppStorage("showFPS") private var showFPS = true
     @AppStorage("showTimer") private var showTimer = true
+    @AppStorage("showHealth") private var showHealth = true
+    @AppStorage("showArmor") private var showArmor = true
+    @AppStorage("showHudLabels") private var showHudLabels = true
+    @AppStorage("hudOpacity") private var hudOpacity = 0.85
     @AppStorage("compactPreview") private var compactPreview = false
     @AppStorage("selectedProfile") private var selectedProfile = "Default"
     @AppStorage("accentName") private var accentName = "Violet"
@@ -280,12 +284,28 @@ struct ContentView: View {
             }
             previewCard
         case .visuals:
-            sectionCard("DEMO HUD", subtitle: "Переключатели меняют только макет ниже") {
+            sectionCard("HUD ELEMENTS", subtitle: "Управление элементами локального макета") {
                 settingToggle("Тестовая панель", detail: "Показать демонстрационный HUD", value: $showDemoHUD)
                 Divider().overlay(Color.white.opacity(0.06))
                 settingToggle("FPS counter", detail: "Декоративный индикатор FPS", value: $showFPS)
                 Divider().overlay(Color.white.opacity(0.06))
                 settingToggle("Round timer", detail: "Демонстрационный таймер", value: $showTimer)
+                Divider().overlay(Color.white.opacity(0.06))
+                settingToggle("Health indicator", detail: "Показатель здоровья в макете", value: $showHealth)
+                Divider().overlay(Color.white.opacity(0.06))
+                settingToggle("Armor indicator", detail: "Показатель брони в макете", value: $showArmor)
+                Divider().overlay(Color.white.opacity(0.06))
+                settingToggle("Подписи элементов", detail: "Показывать названия показателей", value: $showHudLabels)
+            }
+            sectionCard("HUD STYLE", subtitle: "Прозрачность демонстрационной панели") {
+                HStack {
+                    settingLabel("Opacity", detail: "Видимость элементов макета")
+                    Spacer()
+                    Text("\(Int(hudOpacity * 100))%")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(accent)
+                }
+                Slider(value: $hudOpacity, in: 0.25...1, step: 0.05)
             }
             previewCard
         case .misc:
@@ -395,15 +415,15 @@ struct ContentView: View {
                         }
                         Spacer()
                         HStack {
-                            Text("HP 100")
+                            if showHealth { Text(showHudLabels ? "HP 100" : "100") }
                             Spacer()
                             if showTimer { Text("01:24") }
                             Spacer()
-                            Text("ARMOR 100")
+                            if showArmor { Text(showHudLabels ? "ARMOR 100" : "100") }
                         }
                     }
                     .font(.system(size: 9, weight: .bold, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(.white.opacity(hudOpacity))
                     .padding(13)
                 } else {
                     Text("HUD DISABLED").font(.system(size: 10, weight: .bold, design: .monospaced))
@@ -510,6 +530,10 @@ struct ContentView: View {
         showDemoHUD = true
         showFPS = true
         showTimer = true
+        showHealth = true
+        showArmor = true
+        showHudLabels = true
+        hudOpacity = 0.85
         compactPreview = false
         selectedProfile = "Default"
         accentName = "Violet"
