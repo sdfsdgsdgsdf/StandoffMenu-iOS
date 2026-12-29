@@ -1,4 +1,6 @@
 import ReplayKit
+import CoreImage
+import CoreMedia
 import UIKit
 
 /// ReplayKit upload extension. The user explicitly starts/stops capture
