@@ -73,6 +73,7 @@ private final class PiPTestModel: NSObject, ObservableObject,
     private var timer: Timer?
     private var timebase: CMTimebase?
     private var readinessObservation: NSKeyValueObservation?
+    private var layerReadinessObservation: NSKeyValueObservation?
     private let ciContext = CIContext()
     private var paused = false
 
@@ -115,10 +116,19 @@ private final class PiPTestModel: NSObject, ObservableObject,
         readinessObservation = controller.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] controller, _ in
             DispatchQueue.main.async {
                 guard let self else { return }
-                self.isReady = controller.isPictureInPicturePossible
+                if controller.isPictureInPicturePossible {
+                    self.isReady = true
+                    self.status = "Готово. Нажми кнопку, затем сверни приложение."
+                }
+            }
+        }
+        layerReadinessObservation = layer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
+            DispatchQueue.main.async {
+                guard let self, layer.isReadyForDisplay else { return }
+                self.isReady = true
                 self.status = controller.isPictureInPicturePossible
                     ? "Готово. Нажми кнопку, затем сверни приложение."
-                    : "Подготавливаю видеопоток для PiP…"
+                    : "Видеокадр готов. Пробуем запустить системный PiP."
             }
         }
         enqueueFrame()
@@ -128,10 +138,13 @@ private final class PiPTestModel: NSObject, ObservableObject,
     }
 
     func startPiP() {
-        guard let pipController, pipController.isPictureInPicturePossible else {
-            status = "PiP пока недоступен. Подожди пару секунд и попробуй снова."
+        guard let pipController else {
+            status = "Контроллер PiP ещё не создан."
             return
         }
+        status = pipController.isPictureInPicturePossible
+            ? "Запускаю плавающее окно…"
+            : "Отправляю запрос на запуск PiP…"
         pipController.startPictureInPicture()
     }
 
