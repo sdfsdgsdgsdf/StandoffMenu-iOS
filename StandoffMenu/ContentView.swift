@@ -383,16 +383,32 @@ struct ContentView: View {
             sectionCard("PROJECT INFO", subtitle: "StandoffMenu-iOS") {
                 infoRow("App name", value: "Standoff Menu")
                 Divider().overlay(Color.white.opacity(0.06))
-                infoRow("Version", value: "1.1.0")
+                infoRow("Version", value: "1.2.0")
                 Divider().overlay(Color.white.opacity(0.06))
                 infoRow("Platform", value: "iOS 16+")
                 Divider().overlay(Color.white.opacity(0.06))
                 infoRow("Technology", value: "SwiftUI")
             }
-            sectionCard("IMPORTANT", subtitle: "Честно о возможностях") {
-                Text("Это самостоятельный интерфейсный прототип. Он не подключается к Standoff 2, не внедряется в игру, не рисует поверх неё и не изменяет игровой процесс.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.65))
+            sectionCard("ABOUT THIS PROJECT", subtitle: "Standalone iOS interface demo") {
+                HStack(spacing: 10) {
+                    Image(systemName: "iphone.gen3").font(.system(size: 20, weight: .semibold)).foregroundStyle(accent)
+                        .frame(width: 42, height: 42)
+                        .background(accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Standoff Menu").font(.system(size: 13, weight: .bold))
+                        Text("Custom visual interface concept").font(.system(size: 9)).foregroundStyle(.white.opacity(0.4))
+                    }
+                }
+                Text("Настройки и демонстрационные элементы работают локально на устройстве. Приложение не требует игровых данных или доступа к аккаунту.")
+                    .font(.system(size: 10)).foregroundStyle(.white.opacity(0.58))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            sectionCard("LIMITATIONS & SAFETY", subtitle: "Что приложение действительно делает") {
+                Label("Локальный SwiftUI интерфейс", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Label("Без внедрения в игру и чтения памяти", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                Label("Нет внутриигрового overlay", systemImage: "info.circle").foregroundStyle(.white.opacity(0.65))
+                Text("Это самостоятельный интерфейсный прототип. Он не подключается к Standoff 2, не рисует поверх неё и не изменяет игровой процесс.")
+                    .font(.system(size: 10)).foregroundStyle(.white.opacity(0.5))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -463,7 +479,7 @@ struct ContentView: View {
                 .tracking(0.5)
                 .foregroundStyle(.white.opacity(0.35))
             Spacer()
-            Text("v1.1").font(.system(size: 9, weight: .bold, design: .monospaced))
+            Text("v1.2").font(.system(size: 9, weight: .bold, design: .monospaced))
                 .foregroundStyle(accent.opacity(0.8))
         }
         .padding(.horizontal, 15)
@@ -540,7 +556,7 @@ struct ContentView: View {
             showTimer = true
         default:
             accentName = "Violet"
-        interfaceGlow = true
+            interfaceGlow = true
             compactPreview = false
             showFPS = true
             showTimer = true
@@ -563,5 +579,6 @@ struct ContentView: View {
         compactPreview = false
         selectedProfile = "Default"
         accentName = "Violet"
+        interfaceGlow = true
     }
 }
