@@ -3,7 +3,7 @@ name: Build standalone iOS UI demo
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, pip-experiment]
 
 jobs:
   build:
