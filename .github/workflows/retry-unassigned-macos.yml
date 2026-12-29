@@ -1,0 +1,30 @@
+name: Retry macOS runner allocation
+
+on:
+  workflow_run:
+    workflows: ["Build standalone iOS UI demo"]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry-unassigned-runner:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    steps:
+      - name: Retry only when GitHub never assigned a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          jobs_json="$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs?filter=all&per_page=100")"
+          unassigned="$(jq '[.jobs[] | select(.conclusion == "cancelled" and .runner_id == 0 and (.steps | length) == 0)] | length' <<< "$jobs_json")"
+          if [ "$unassigned" -gt 0 ]; then
+            echo "GitHub did not assign a hosted runner. Retrying this run (bounded to four attempts)."
+            gh run rerun "$RUN_ID"
+          else
+            echo "A runner was assigned or steps ran; this is not an allocation-only failure. No retry."
+          fi
