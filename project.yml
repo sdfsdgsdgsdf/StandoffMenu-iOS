@@ -10,9 +10,7 @@ targets:
     sources:
       - path: StandoffMenu
     info:
-      properties:
-        UIBackgroundModes:
-          - audio
+      path: StandoffMenu/Info.plist
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sdfsdgsdgsdf.standoffmenu
