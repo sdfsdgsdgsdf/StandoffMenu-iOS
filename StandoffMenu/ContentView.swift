@@ -1,138 +1,415 @@
 import SwiftUI
 
 private enum MenuTab: String, CaseIterable, Identifiable {
-    case visuals = "Визуал", crosshair = "Прицел", interface = "Интерфейс", profiles = "Профили", about = "О проекте"
+    case aim = "Aim"
+    case visuals = "Visuals"
+    case misc = "Misc"
+    case config = "Config"
+    case about = "About"
+
     var id: String { rawValue }
     var symbol: String {
         switch self {
+        case .aim: return "scope"
         case .visuals: return "eye"
-        case .crosshair: return "scope"
-        case .interface: return "slider.horizontal.3"
-        case .profiles: return "person.crop.circle"
+        case .misc: return "slider.horizontal.3"
+        case .config: return "square.stack.3d.up"
         case .about: return "info.circle"
         }
     }
 }
 
 struct ContentView: View {
-    @State private var tab: MenuTab = .visuals
-    @State private var showHUD = true
-    @State private var showFPS = true
-    @State private var showTimer = true
-    @State private var crosshair = true
-    @State private var size = 5.0
-    @State private var accent = Color.purple
-    @State private var profile = "По умолчанию"
-    private let panel = Color(red: 0.085, green: 0.08, blue: 0.115)
+    @AppStorage("previewCrosshair") private var previewCrosshair = true
+    @AppStorage("crosshairSize") private var crosshairSize = 5.0
+    @AppStorage("showDemoHUD") private var showDemoHUD = true
+    @AppStorage("showFPS") private var showFPS = true
+    @AppStorage("showTimer") private var showTimer = true
+    @AppStorage("compactPreview") private var compactPreview = false
+    @AppStorage("selectedProfile") private var selectedProfile = "Default"
+    @AppStorage("accentName") private var accentName = "Violet"
+
+    @State private var selectedTab: MenuTab = .aim
+    @State private var showResetAlert = false
+
+    private let background = Color(red: 0.035, green: 0.035, blue: 0.052)
+    private let panel = Color(red: 0.085, green: 0.082, blue: 0.112)
+    private let profiles = ["Default", "Minimal", "High Contrast"]
+    private let accents: [(String, Color)] = [
+        ("Violet", .purple), ("Blue", .blue), ("Cyan", .cyan),
+        ("Orange", .orange), ("Green", .green)
+    ]
+
+    private var accent: Color {
+        accents.first(where: { $0.0 == accentName })?.1 ?? .purple
+    }
 
     var body: some View {
         ZStack {
-            Color(red: 0.045, green: 0.045, blue: 0.065).ignoresSafeArea()
+            background.ignoresSafeArea()
             VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    Image(systemName: "crown.fill").foregroundStyle(accent)
-                    Text("Standoff 2").fontWeight(.bold)
-                    Text("/ CUSTOM MENU").font(.caption).foregroundStyle(accent)
-                    Spacer()
-                    Text("UI DEMO 1.0").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundStyle(.white.opacity(0.5))
-                }.padding(16).background(panel)
-                HStack(spacing: 0) {
-                    VStack(alignment: .leading, spacing: 7) {
-                        ForEach(MenuTab.allCases) { item in
-                            Button { tab = item } label: {
-                                Label(item.rawValue, systemImage: item.symbol).font(.system(size: 12, weight: .semibold))
-                                    .frame(maxWidth: .infinity, alignment: .leading).padding(10)
-                                    .background(tab == item ? accent.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 9))
-                            }.buttonStyle(.plain)
+                header
+                navigation
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        pageHeading
+                        pageContent
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 18)
+                    .padding(.bottom, 24)
+                }
+                footer
+            }
+            .frame(maxWidth: 680)
+            .background(background)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(Color.white.opacity(0.08), lineWidth: 1))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
+        }
+        .tint(accent)
+        .preferredColorScheme(.dark)
+        .alert("Сбросить настройки?", isPresented: $showResetAlert) {
+            Button("Отмена", role: .cancel) { }
+            Button("Сбросить", role: .destructive) { resetSettings() }
+        } message: {
+            Text("Локальные параметры интерфейса вернутся к значениям по умолчанию.")
+        }
+    }
+
+    private var header: some View {
+        HStack(spacing: 11) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 10).fill(accent.opacity(0.18))
+                    .frame(width: 36, height: 36)
+                Image(systemName: "bolt.fill")
+                    .font(.system(size: 16, weight: .black))
+                    .foregroundStyle(accent)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("STANDOFF MENU")
+                    .font(.system(size: 13, weight: .black, design: .rounded))
+                    .tracking(1.1)
+                Text("CUSTOM INTERFACE")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .tracking(1.4)
+                    .foregroundStyle(.white.opacity(0.4))
+            }
+            Spacer()
+            HStack(spacing: 5) {
+                Circle().fill(.green).frame(width: 6, height: 6)
+                Text("LOCAL")
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.65))
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 7)
+            .background(Color.white.opacity(0.055), in: Capsule())
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .background(panel)
+    }
+
+    private var navigation: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
+                ForEach(MenuTab.allCases) { item in
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.18)) { selectedTab = item }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: item.symbol).font(.system(size: 11, weight: .bold))
+                            Text(item.rawValue).font(.system(size: 11, weight: .bold))
                         }
-                        Spacer()
-                        Text("HvH-style UI concept").font(.system(size: 9)).foregroundStyle(.white.opacity(0.35))
-                    }.padding(9).frame(width: 122).background(.black.opacity(0.12))
-                    Divider().overlay(.white.opacity(0.08))
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 16) {
-                            HStack {
-                                Text(tab.rawValue.uppercased()).font(.system(size: 19, weight: .bold))
-                                Spacer()
-                                Text("DEMO").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundStyle(accent)
+                        .foregroundStyle(selectedTab == item ? .white : .white.opacity(0.52))
+                        .padding(.horizontal, 13)
+                        .padding(.vertical, 10)
+                        .background(selectedTab == item ? accent.opacity(0.25) : Color.white.opacity(0.035),
+                                    in: RoundedRectangle(cornerRadius: 9))
+                        .overlay(RoundedRectangle(cornerRadius: 9)
+                            .stroke(selectedTab == item ? accent.opacity(0.5) : .clear, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 10)
+        }
+        .background(Color.black.opacity(0.14))
+    }
+
+    private var pageHeading: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(selectedTab.rawValue.uppercased())
+                    .font(.system(size: 21, weight: .black, design: .rounded))
+                    .tracking(0.6)
+                Text(pageSubtitle)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.43))
+            }
+            Spacer()
+            Text("UI DEMO 1.1")
+                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                .foregroundStyle(accent)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
+                .background(accent.opacity(0.12), in: Capsule())
+        }
+    }
+
+    private var pageSubtitle: String {
+        switch selectedTab {
+        case .aim: return "Настройка внешнего вида прицела"
+        case .visuals: return "Элементы демонстрационного HUD"
+        case .misc: return "Поведение и оформление приложения"
+        case .config: return "Локальные профили интерфейса"
+        case .about: return "Информация о проекте и ограничения"
+        }
+    }
+
+    @ViewBuilder
+    private var pageContent: some View {
+        switch selectedTab {
+        case .aim:
+            sectionCard("CROSSHAIR PREVIEW", subtitle: "Только визуальный предпросмотр в этом приложении") {
+                settingToggle("Показывать прицел", detail: "Отображать центральный маркер", value: $previewCrosshair)
+                Divider().overlay(Color.white.opacity(0.06))
+                HStack {
+                    settingLabel("Размер прицела", detail: "Масштаб предпросмотра")
+                    Spacer()
+                    Text(crosshairSize.formatted(.number.precision(.fractionLength(1))))
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(accent)
+                }
+                Slider(value: $crosshairSize, in: 2...10, step: 0.5)
+            }
+            previewCard
+        case .visuals:
+            sectionCard("DEMO HUD", subtitle: "Переключатели меняют только макет ниже") {
+                settingToggle("Тестовая панель", detail: "Показать демонстрационный HUD", value: $showDemoHUD)
+                Divider().overlay(Color.white.opacity(0.06))
+                settingToggle("FPS counter", detail: "Декоративный индикатор FPS", value: $showFPS)
+                Divider().overlay(Color.white.opacity(0.06))
+                settingToggle("Round timer", detail: "Демонстрационный таймер", value: $showTimer)
+            }
+            previewCard
+        case .misc:
+            sectionCard("APPEARANCE", subtitle: "Персонализация самого Standoff Menu") {
+                VStack(alignment: .leading, spacing: 11) {
+                    settingLabel("Акцентный цвет", detail: "Цвет активных элементов")
+                    HStack(spacing: 13) {
+                        ForEach(accents, id: \.0) { item in
+                            Button { accentName = item.0 } label: {
+                                Circle().fill(item.1).frame(width: 27, height: 27)
+                                    .overlay(Circle().stroke(.white, lineWidth: accentName == item.0 ? 2 : 0)
+                                        .padding(-4))
                             }
-                            switch tab {
-                            case .visuals:
-                                card("Визуальный интерфейс", "Элементы демонстрационного HUD") {
-                                    Toggle("Показывать тестовую панель", isOn: $showHUD)
-                                    Toggle("Индикатор FPS (демо)", isOn: $showFPS)
-                                    Toggle("Таймер раунда (демо)", isOn: $showTimer)
-                                }
-                                preview
-                            case .crosshair:
-                                card("Кастомный прицел", "Предпросмотр внутри приложения") {
-                                    Toggle("Включить предпросмотр", isOn: $crosshair)
-                                    HStack { Text("Размер"); Spacer(); Text(size.formatted()).foregroundStyle(accent) }
-                                    Slider(value: $size, in: 2...10, step: 0.5)
-                                }
-                                preview
-                            case .interface:
-                                card("Оформление", "Внешний вид приложения") {
-                                    HStack {
-                                        Text("Акцентный цвет"); Spacer()
-                                        ForEach([Color.purple, .blue, .cyan, .orange, .green], id: \.self) { color in
-                                            Circle().fill(color).frame(width: 22, height: 22)
-                                                .overlay(Circle().stroke(.white.opacity(accent == color ? 1 : 0), lineWidth: 2).padding(-3))
-                                                .onTapGesture { accent = color }
-                                        }
-                                    }
-                                }
-                            case .profiles:
-                                card("Профили", "Локальные пресеты") {
-                                    Picker("Активный профиль", selection: $profile) {
-                                        Text("По умолчанию").tag("По умолчанию")
-                                        Text("Минимал").tag("Минимал")
-                                        Text("Контраст").tag("Контраст")
-                                    }.pickerStyle(.menu)
-                                }
-                            case .about:
-                                card("О проекте", "Standoff 2 — Custom Menu UI") {
-                                    info("Версия", "1.0.0")
-                                    info("Платформа", "iOS / SwiftUI")
-                                    info("Режим", "Самостоятельный UI-прототип")
-                                    Text("Приложение не подключается к Standoff 2, не внедряется в игру и не меняет игровой процесс.").font(.caption).foregroundStyle(.white.opacity(0.6))
-                                }
-                            }
-                        }.padding(16)
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(item.0)
+                        }
                     }
                 }
-                Text("Standalone interface demo • Не является игровым модом").font(.system(size: 9)).foregroundStyle(.white.opacity(0.35)).frame(maxWidth: .infinity).padding(9).background(panel)
-            }.clipShape(RoundedRectangle(cornerRadius: 22)).overlay(RoundedRectangle(cornerRadius: 22).stroke(.white.opacity(0.1)))
-                .padding(10)
-        }.tint(accent)
+                Divider().overlay(Color.white.opacity(0.06))
+                settingToggle("Компактный предпросмотр", detail: "Уменьшить демонстрационную область", value: $compactPreview)
+            }
+            sectionCard("APP SETTINGS", subtitle: "Данные хранятся локально") {
+                Button(role: .destructive) { showResetAlert = true } label: {
+                    Label("Сбросить настройки", systemImage: "arrow.counterclockwise")
+                        .font(.system(size: 12, weight: .bold))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        case .config:
+            sectionCard("PROFILES", subtitle: "Выбери локальный пресет оформления") {
+                ForEach(profiles, id: \.self) { item in
+                    Button { applyProfile(item) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: selectedProfile == item ? "largecircle.fill.circle" : "circle")
+                                .foregroundStyle(selectedProfile == item ? accent : .white.opacity(0.35))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(item).font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(.white)
+                                Text(profileDescription(item))
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(.white.opacity(0.42))
+                            }
+                            Spacer()
+                            if selectedProfile == item {
+                                Text("ACTIVE").font(.system(size: 8, weight: .black, design: .monospaced))
+                                    .foregroundStyle(accent)
+                            }
+                        }
+                        .padding(.vertical, 5)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            previewCard
+        case .about:
+            sectionCard("PROJECT INFO", subtitle: "StandoffMenu-iOS") {
+                infoRow("App name", value: "Standoff Menu")
+                Divider().overlay(Color.white.opacity(0.06))
+                infoRow("Version", value: "1.1.0")
+                Divider().overlay(Color.white.opacity(0.06))
+                infoRow("Platform", value: "iOS 16+")
+                Divider().overlay(Color.white.opacity(0.06))
+                infoRow("Technology", value: "SwiftUI")
+            }
+            sectionCard("IMPORTANT", subtitle: "Честно о возможностях") {
+                Text("Это самостоятельный интерфейсный прототип. Он не подключается к Standoff 2, не внедряется в игру, не рисует поверх неё и не изменяет игровой процесс.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.white.opacity(0.65))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 
-    private var preview: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("ПРЕДПРОСМОТР").font(.caption.bold()).foregroundStyle(.white.opacity(0.5))
+    private var previewCard: some View {
+        VStack(alignment: .leading, spacing: 11) {
+            HStack {
+                Text("LIVE PREVIEW").font(.system(size: 10, weight: .black, design: .monospaced))
+                    .tracking(1)
+                Spacer()
+                Text("LOCAL ONLY").font(.system(size: 8, weight: .bold, design: .monospaced))
+                    .foregroundStyle(accent)
+            }
             ZStack {
-                RoundedRectangle(cornerRadius: 12).fill(LinearGradient(colors: [Color(red: 0.14, green: 0.11, blue: 0.2), .black], startPoint: .topLeading, endPoint: .bottomTrailing))
-                if showHUD {
-                    VStack {
-                        HStack { Text("DEMO HUD"); Spacer(); if showFPS { Text("FPS 120").foregroundStyle(.green) } }
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(LinearGradient(colors: [Color(red: 0.13, green: 0.11, blue: 0.19), Color(red: 0.035, green: 0.035, blue: 0.05)],
+                                         startPoint: .topLeading, endPoint: .bottomTrailing))
+                if showDemoHUD {
+                    VStack(spacing: 0) {
+                        HStack {
+                            Text("DEMO HUD").foregroundStyle(.white.opacity(0.7))
+                            Spacer()
+                            if showFPS { Text("FPS 120").foregroundStyle(.green) }
+                        }
                         Spacer()
-                        if crosshair { Image(systemName: "plus").font(.system(size: 22 + size * 1.5, weight: .light)).foregroundStyle(accent) }
+                        if previewCrosshair {
+                            Image(systemName: "plus")
+                                .font(.system(size: 13 + crosshairSize * 1.8, weight: .light))
+                                .foregroundStyle(accent)
+                                .shadow(color: accent.opacity(0.7), radius: 7)
+                        }
                         Spacer()
-                        HStack { Text("HP 100"); Spacer(); if showTimer { Text("01:24") }; Spacer(); Text("ARMOR 100") }
-                    }.font(.system(size: 10, weight: .bold, design: .monospaced)).padding(14)
-                } else { Text("Предпросмотр выключен").foregroundStyle(.white.opacity(0.5)) }
-            }.frame(height: 145)
-        }.padding(14).background(panel, in: RoundedRectangle(cornerRadius: 15))
+                        HStack {
+                            Text("HP 100")
+                            Spacer()
+                            if showTimer { Text("01:24") }
+                            Spacer()
+                            Text("ARMOR 100")
+                        }
+                    }
+                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .padding(13)
+                } else {
+                    Text("HUD DISABLED").font(.system(size: 10, weight: .bold, design: .monospaced))
+                        .foregroundStyle(.white.opacity(0.35))
+                }
+            }
+            .frame(height: compactPreview ? 105 : 155)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .padding(14)
+        .background(panel, in: RoundedRectangle(cornerRadius: 15))
     }
 
-    private func card<Content: View>(_ title: String, _ subtitle: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title).font(.system(size: 15, weight: .bold))
-            Text(subtitle).font(.caption).foregroundStyle(.white.opacity(0.45))
-            content().font(.system(size: 12, weight: .medium)).tint(accent)
-        }.padding(15).background(panel, in: RoundedRectangle(cornerRadius: 15))
+    private var footer: some View {
+        HStack {
+            Text("STANDALONE UI • NO GAME INTEGRATION")
+                .font(.system(size: 8, weight: .bold, design: .monospaced))
+                .tracking(0.5)
+                .foregroundStyle(.white.opacity(0.35))
+            Spacer()
+            Text("v1.1").font(.system(size: 9, weight: .bold, design: .monospaced))
+                .foregroundStyle(accent.opacity(0.8))
+        }
+        .padding(.horizontal, 15)
+        .padding(.vertical, 10)
+        .background(panel)
     }
-    private func info(_ key: String, _ value: String) -> some View {
-        HStack { Text(key).foregroundStyle(.white.opacity(0.5)); Spacer(); Text(value).fontWeight(.semibold) }.font(.caption)
+
+    private func sectionCard<Content: View>(_ title: String, subtitle: String,
+                                             @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 13) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 12, weight: .black, design: .rounded)).tracking(0.6)
+                Text(subtitle).font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.4))
+            }
+            content()
+        }
+        .padding(14)
+        .background(panel, in: RoundedRectangle(cornerRadius: 15))
+        .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.white.opacity(0.045), lineWidth: 1))
+    }
+
+    private func settingToggle(_ title: String, detail: String, value: Binding<Bool>) -> some View {
+        HStack(spacing: 10) {
+            settingLabel(title, detail: detail)
+            Spacer(minLength: 8)
+            Toggle(title, isOn: value).labelsHidden().scaleEffect(0.86, anchor: .trailing)
+        }
+    }
+
+    private func settingLabel(_ title: String, detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.system(size: 12, weight: .semibold))
+            Text(detail).font(.system(size: 9)).foregroundStyle(.white.opacity(0.4))
+        }
+    }
+
+    private func infoRow(_ title: String, value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(.white.opacity(0.45))
+            Spacer()
+            Text(value).fontWeight(.semibold)
+        }
+        .font(.system(size: 11))
+    }
+
+    private func profileDescription(_ profile: String) -> String {
+        switch profile {
+        case "Minimal": return "Минимум декоративных элементов"
+        case "High Contrast": return "Более яркие акценты интерфейса"
+        default: return "Стандартная цветовая схема"
+        }
+    }
+
+    private func applyProfile(_ profile: String) {
+        selectedProfile = profile
+        switch profile {
+        case "Minimal":
+            accentName = "Cyan"
+            compactPreview = true
+            showFPS = false
+            showTimer = false
+        case "High Contrast":
+            accentName = "Orange"
+            compactPreview = false
+            showFPS = true
+            showTimer = true
+        default:
+            accentName = "Violet"
+            compactPreview = false
+            showFPS = true
+            showTimer = true
+        }
+    }
+
+    private func resetSettings() {
+        previewCrosshair = true
+        crosshairSize = 5
+        showDemoHUD = true
+        showFPS = true
+        showTimer = true
+        compactPreview = false
+        selectedProfile = "Default"
+        accentName = "Violet"
     }
 }
