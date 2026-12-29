@@ -57,14 +57,30 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            background.ignoresSafeArea()
+            ZStack(alignment: .topTrailing) {
+                background.ignoresSafeArea()
+                Circle()
+                    .fill(accent.opacity(0.12))
+                    .frame(width: 230, height: 230)
+                    .blur(radius: 90)
+                    .offset(x: 110, y: -110)
+                Circle()
+                    .fill(Color.blue.opacity(0.055))
+                    .frame(width: 190, height: 190)
+                    .blur(radius: 85)
+                    .offset(x: -170, y: 360)
+            }
+            .ignoresSafeArea()
             VStack(spacing: 0) {
                 header
                 navigation
+                statusStrip
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 16) {
                         pageHeading
                         pageContent
+                            .id(selectedTab)
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 18)
@@ -150,6 +166,41 @@ struct ContentView: View {
             .padding(.vertical, 10)
         }
         .background(Color.black.opacity(0.14))
+    }
+
+    private var statusStrip: some View {
+        HStack(spacing: 8) {
+            statusChip(icon: "square.stack.3d.up", title: "PROFILE", value: selectedProfile)
+            statusChip(icon: "paintpalette", title: "THEME", value: accentName.uppercased())
+            Spacer(minLength: 0)
+            HStack(spacing: 5) {
+                Circle().fill(.green).frame(width: 5, height: 5)
+                Text("READY").font(.system(size: 8, weight: .black, design: .monospaced))
+                    .foregroundStyle(.green.opacity(0.9))
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 7)
+            .background(Color.green.opacity(0.075), in: Capsule())
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+        .background(Color.white.opacity(0.018))
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.045)).frame(height: 1) }
+    }
+
+    private func statusChip(icon: String, title: String, value: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon).font(.system(size: 9, weight: .bold)).foregroundStyle(accent)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 7, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.35))
+                Text(value).font(.system(size: 8, weight: .heavy, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.78))
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(Color.white.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private var pageHeading: some View {
@@ -352,6 +403,8 @@ struct ContentView: View {
         }
         .padding(14)
         .background(panel, in: RoundedRectangle(cornerRadius: 15))
+        .overlay(RoundedRectangle(cornerRadius: 15).stroke(accent.opacity(0.12), lineWidth: 1))
+        .shadow(color: accent.opacity(0.055), radius: 18, y: 7)
     }
 
     private var footer: some View {
