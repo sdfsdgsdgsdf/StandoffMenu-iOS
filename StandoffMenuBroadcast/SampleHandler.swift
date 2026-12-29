@@ -8,6 +8,7 @@ import UIKit
 final class SampleHandler: RPBroadcastSampleHandler {
     private let appGroup = "group.com.sdfsdgsdgsdf.standoffmenu"
     private let writeQueue = DispatchQueue(label: "com.sdfsdgsdgsdf.standoffmenu.frame-writer")
+    private let imageContext = CIContext()
     private var lastWrite = Date.distantPast
 
     override func broadcastStarted(withSetupInfo setupInfo: [String : NSObject]?) {
@@ -30,23 +31,18 @@ final class SampleHandler: RPBroadcastSampleHandler {
         lastWrite = Date()
 
         let ciImage = CIImage(cvPixelBuffer: pixelBuffer)
-        let context = CIContext()
-        guard let cgImage = context.createCGImage(ciImage, from: ciImage.extent) else { return }
+        guard let cgImage = imageContext.createCGImage(ciImage, from: ciImage.extent) else { return }
         let image = UIImage(cgImage: cgImage)
         guard let jpeg = image.jpegData(compressionQuality: 0.55),
               let directory = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) else { return }
         let destination = directory.appendingPathComponent("latest-frame.jpg")
 
         writeQueue.async {
-            let temporary = directory.appendingPathComponent("latest-frame.tmp")
             do {
-                try jpeg.write(to: temporary, options: .atomic)
-                if FileManager.default.fileExists(atPath: destination.path) {
-                    try FileManager.default.removeItem(at: destination)
-                }
-                try FileManager.default.moveItem(at: temporary, to: destination)
+                // Atomic replacement prevents the app from reading a half-written frame.
+                try jpeg.write(to: destination, options: .atomic)
             } catch {
-                try? FileManager.default.removeItem(at: temporary)
+                // A later frame will retry; do not stop the broadcast for one failed write.
             }
         }
     }
