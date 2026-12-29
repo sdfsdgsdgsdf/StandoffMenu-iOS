@@ -11,6 +11,8 @@ targets:
       - path: StandoffMenu
     info:
       path: StandoffMenu/Info.plist
+    entitlements:
+      path: StandoffMenu/StandoffMenu.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sdfsdgsdgsdf.standoffmenu
@@ -18,3 +20,20 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_KEY_CFBundleDisplayName: "Standoff Menu"
         GENERATE_INFOPLIST_FILE: YES
+  StandoffMenuBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: StandoffMenuBroadcast
+    info:
+      path: StandoffMenuBroadcast/Info.plist
+    entitlements:
+      path: StandoffMenuBroadcast/StandoffMenuBroadcast.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sdfsdgsdgsdf.standoffmenu.broadcast
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        GENERATE_INFOPLIST_FILE: NO
