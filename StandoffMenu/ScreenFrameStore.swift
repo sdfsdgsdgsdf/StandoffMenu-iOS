@@ -64,3 +64,53 @@ final class ScreenFrameStore: ObservableObject {
 
     deinit { stop() }
 }
+
+import SwiftUI
+import ReplayKit
+
+struct ScreenCaptureControls: View {
+    @StateObject private var store = ScreenFrameStore()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                BroadcastPicker()
+                    .frame(width: 52, height: 52)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Захват экрана матча")
+                        .font(.system(size: 12, weight: .bold))
+                    Text("Нажми кнопку и выбери Standoff Menu в системном меню трансляции.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.5))
+                }
+            }
+            Text(store.status)
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .foregroundStyle(.cyan)
+            if !store.recognizedText.isEmpty {
+                Text("РАСПОЗНАННЫЙ ТЕКСТ")
+                    .font(.system(size: 9, weight: .black, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.4))
+                Text(store.recognizedText.prefix(8).joined(separator: "  •  "))
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.white.opacity(0.8))
+                    .lineLimit(3)
+            }
+        }
+        .onAppear { store.start() }
+        .onDisappear { store.stop() }
+    }
+}
+
+private struct BroadcastPicker: UIViewRepresentable {
+    func makeUIView(context: Context) -> RPSystemBroadcastPickerView {
+        let picker = RPSystemBroadcastPickerView(frame: .zero)
+        picker.preferredExtension = "com.sdfsdgsdgsdf.standoffmenu.broadcast"
+        picker.showsMicrophoneButton = false
+        picker.backgroundColor = UIColor.systemPurple.withAlphaComponent(0.2)
+        picker.layer.cornerRadius = 12
+        return picker
+    }
+
+    func updateUIView(_ uiView: RPSystemBroadcastPickerView, context: Context) {}
+}
