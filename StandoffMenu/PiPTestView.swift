@@ -62,12 +62,51 @@ private final class PiPContainerView: UIView {
     }
 }
 
+private struct HUDSnapshot {
+    let health: Int
+    let armor: Int
+    let roundTime: String
+    let weaponName: String
+    let ammo: Int
+    let reserveAmmo: Int
+}
+
+// A data-source boundary keeps the renderer independent from where values come from.
+// This build intentionally uses demo values; it does not read Standoff 2 process memory.
+private protocol HUDDataSource {
+    func nextSnapshot() -> HUDSnapshot
+}
+
+private final class DemoHUDDataSource: HUDDataSource {
+    private var secondsRemaining = 84
+
+    func nextSnapshot() -> HUDSnapshot {
+        let minutes = secondsRemaining / 60
+        let seconds = secondsRemaining % 60
+        secondsRemaining = max(0, secondsRemaining - 1)
+
+        return HUDSnapshot(
+            health: 100,
+            armor: 100,
+            roundTime: String(format: "%02d:%02d", minutes, seconds),
+            weaponName: "AKR",
+            ammo: 30,
+            reserveAmmo: 90
+        )
+    }
+}
+
 private final class PiPTestModel: NSObject, ObservableObject,
     AVPictureInPictureSampleBufferPlaybackDelegate, AVPictureInPictureControllerDelegate {
 
     @Published private(set) var status = "Подготовка системного PiP…"
     @Published private(set) var isReady = false
+    @Published private(set) var snapshot = HUDSnapshot(
+        health: 100, armor: 100, roundTime: "01:24",
+        weaponName: "AKR", ammo: 30, reserveAmmo: 90
+    )
 
+    private let dataSource: HUDDataSource = DemoHUDDataSource()
     private var displayLayer: AVSampleBufferDisplayLayer?
     private var pipController: AVPictureInPictureController?
     private var timer: Timer?
@@ -133,9 +172,13 @@ private final class PiPTestModel: NSObject, ObservableObject,
                 }
             }
         }
+
+        snapshot = dataSource.nextSnapshot()
         enqueueFrame()
         timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            self?.enqueueFrame()
+            guard let self else { return }
+            self.snapshot = self.dataSource.nextSnapshot()
+            self.enqueueFrame()
         }
     }
 
@@ -152,21 +195,26 @@ private final class PiPTestModel: NSObject, ObservableObject,
 
     private func enqueueFrame() {
         guard let layer = displayLayer else { return }
+        let current = snapshot
         let renderer = UIGraphicsImageRenderer(size: CGSize(width: 640, height: 360))
         let image = renderer.image { context in
             UIColor(red: 0.035, green: 0.035, blue: 0.07, alpha: 1).setFill()
             context.fill(CGRect(x: 0, y: 0, width: 640, height: 360))
+
             let title = "STANDOFF MENU"
-            let subtitle = "PICTURE IN PICTURE TEST"
-            let stats = "HP 100     ARMOR 100     01:24"
-            let weapon = "AKR                         30 / 90"
+            let subtitle = "PICTURE IN PICTURE HUD"
+            let stats = "HP \(current.health)     ARMOR \(current.armor)     \(current.roundTime)"
+            let weapon = "\(current.weaponName)                         \(current.ammo) / \(current.reserveAmmo)"
+            let demo = "DEMO DATA • NOT CONNECTED TO GAME"
             let titleStyle: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 28), .foregroundColor: UIColor.white]
             let smallStyle: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 17, weight: .medium), .foregroundColor: UIColor.systemPurple]
             let statsStyle: [NSAttributedString.Key: Any] = [.font: UIFont.monospacedSystemFont(ofSize: 20, weight: .bold), .foregroundColor: UIColor.white]
+            let demoStyle: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: UIColor.systemOrange]
             (title as NSString).draw(at: CGPoint(x: 36, y: 42), withAttributes: titleStyle)
             (subtitle as NSString).draw(at: CGPoint(x: 38, y: 88), withAttributes: smallStyle)
             (stats as NSString).draw(at: CGPoint(x: 38, y: 220), withAttributes: statsStyle)
             (weapon as NSString).draw(at: CGPoint(x: 38, y: 275), withAttributes: statsStyle)
+            (demo as NSString).draw(at: CGPoint(x: 38, y: 320), withAttributes: demoStyle)
         }
         guard let cgImage = image.cgImage else { return }
         var pixelBuffer: CVPixelBuffer?
