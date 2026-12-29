@@ -71,6 +71,8 @@ private final class PiPTestModel: NSObject, ObservableObject,
     private var displayLayer: AVSampleBufferDisplayLayer?
     private var pipController: AVPictureInPictureController?
     private var timer: Timer?
+    private var timebase: CMTimebase?
+    private var readinessObservation: NSKeyValueObservation?
     private let ciContext = CIContext()
     private var paused = false
 
@@ -88,6 +90,20 @@ private final class PiPTestModel: NSObject, ObservableObject,
             status = "Не удалось подготовить медиасессию: \(error.localizedDescription)"
             return
         }
+        var newTimebase: CMTimebase?
+        guard CMTimebaseCreateWithSourceClock(
+            allocator: kCFAllocatorDefault,
+            sourceClock: CMClockGetHostTimeClock(),
+            timebaseOut: &newTimebase
+        ) == noErr, let newTimebase else {
+            status = "Не удалось создать системную временную шкалу PiP."
+            return
+        }
+        CMTimebaseSetTime(newTimebase, time: .zero)
+        CMTimebaseSetRate(newTimebase, rate: 1.0)
+        timebase = newTimebase
+        layer.controlTimebase = newTimebase
+
         let source = AVPictureInPictureController.ContentSource(
             sampleBufferDisplayLayer: layer,
             playbackDelegate: self
@@ -96,12 +112,19 @@ private final class PiPTestModel: NSObject, ObservableObject,
         controller.delegate = self
         controller.canStartPictureInPictureAutomaticallyFromInline = false
         pipController = controller
+        readinessObservation = controller.observe(\.isPictureInPicturePossible, options: [.initial, .new]) { [weak self] controller, _ in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.isReady = controller.isPictureInPicturePossible
+                self.status = controller.isPictureInPicturePossible
+                    ? "Готово. Нажми кнопку, затем сверни приложение."
+                    : "Подготавливаю видеопоток для PiP…"
+            }
+        }
         enqueueFrame()
         timer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
             self?.enqueueFrame()
         }
-        isReady = true
-        status = "Готово. Нажми кнопку, затем сверни приложение."
     }
 
     func startPiP() {
@@ -148,7 +171,7 @@ private final class PiPTestModel: NSObject, ObservableObject,
               let formatDescription else { return }
         var timing = CMSampleTimingInfo(
             duration: CMTime(value: 1, timescale: 1),
-            presentationTimeStamp: CMClockGetTime(CMClockGetHostTimeClock()),
+            presentationTimeStamp: timebase.map { CMTimebaseGetTime($0) } ?? CMClockGetTime(CMClockGetHostTimeClock()),
             decodeTimeStamp: .invalid
         )
         var sampleBuffer: CMSampleBuffer?
