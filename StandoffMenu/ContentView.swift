@@ -282,7 +282,6 @@ struct ContentView: View {
                 settingToggle("Центральная точка", detail: "Добавить точку в центре маркера", value: $crosshairCenterDot)
                 Divider().overlay(Color.white.opacity(0.06))
                 settingToggle("Свечение маркера", detail: "Подсветка в предпросмотре", value: $crosshairOutline)
-            }
             previewCard
         case .visuals:
             sectionCard("HUD ELEMENTS", subtitle: "Управление элементами локального макета") {
